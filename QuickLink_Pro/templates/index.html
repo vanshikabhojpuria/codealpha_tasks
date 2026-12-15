@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create, manage and track short links with QuickLink Pro.">
+  <title>QuickLink Pro — Smart URL Shortener</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-icon">↗</span> QuickLink<span class="brand-pro">PRO</span></a>
+    <span class="top-note">SMART LINK MANAGEMENT</span>
+  </header>
+  <main class="page">
+    <section class="hero">
+      <p class="eyebrow">SHORTEN · SHARE · TRACK</p>
+      <h1>Long links. <span>Small footprint.</span></h1>
+      <p class="intro">Create memorable short links, track clicks and manage everything from one simple dashboard.</p>
+    </section>
+
+    <section class="create-card">
+      <div class="section-heading">
+        <div><span class="step">01</span><h2>Create a short link</h2></div>
+        <span class="secure-note">● Free link tools</span>
+      </div>
+      <form id="shorten-form">
+        <label for="url">Destination URL <span class="required">*</span></label>
+        <input id="url" name="url" type="url" placeholder="https://example.com/your/very/long/link" autocomplete="url" required>
+        <div class="form-grid">
+         <div>
+          <label for="title">Website name</label>
+            <input id="title" name="title" type="text"
+         maxlength="80"
+         placeholder="Automatically detected"
+         readonly>
+         </div>
+          <div>
+            <label for="custom-code">Custom alias <span class="optional">(optional)</span></label>
+            <div class="alias-input"><span id="base-preview">your-domain/</span><input id="custom-code" name="custom_code" type="text" maxlength="32" placeholder="my-link" pattern="[A-Za-z0-9_-]{4,32}"></div>
+          </div>
+          <div>
+            <label for="expiry-days">Link expiry</label>
+            <select id="expiry-days" name="expiry_days">
+              <option value="never">Never expires</option>
+              <option value="1">After 1 day</option>
+              <option value="7">After 7 days</option>
+              <option value="30">After 30 days</option>
+              <option value="90">After 90 days</option>
+            </select>
+          </div>
+          <div class="submit-wrap"><button id="submit-button" type="submit">Create short link <span>→</span></button></div>
+        </div>
+      </form>
+      <div id="message" class="message" role="status" aria-live="polite"></div>
+
+      <section id="result" class="result" hidden>
+        <div class="result-top"><div><p class="result-label">YOUR SHORT LINK IS READY</p><a id="short-url" href="#" target="_blank" rel="noopener noreferrer"></a></div><span class="success-mark">✓</span></div>
+        <p id="original-url" class="original"></p>
+        <div class="result-actions">
+          <button id="copy-button" class="button-primary" type="button">Copy link</button>
+          <a id="qr-link" class="button-light" href="#" target="_blank">Open QR code</a>
+        </div>
+      </section>
+    </section>
+
+    <section class="dashboard">
+      <div class="section-heading dashboard-heading">
+        <div><span class="step">02</span><h2>Your link dashboard</h2></div>
+        <button id="refresh-button" class="refresh-button" type="button">↻ Refresh</button>
+      </div>
+      <div class="stats-grid">
+        <article class="stat-card"><span>Total links</span><strong id="total-links">0</strong><small>All created links</small></article>
+        <article class="stat-card"><span>Total clicks</span><strong id="total-clicks">0</strong><small>All-time visits</small></article>
+        <article class="stat-card"><span>Active links</span><strong id="active-links">0</strong><small>Not expired</small></article>
+      </div>
+      <div class="list-toolbar">
+        <div><h3>Recent links</h3><p>Search, view and manage your links.</p></div>
+        <input id="search" type="search" placeholder="Search links…" aria-label="Search links">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>LINK</th><th>CLICKS</th><th>CREATED</th><th>STATUS</th><th>ACTION</th></tr></thead>
+          <tbody id="links-body"><tr><td colspan="5" class="empty">Your created links will appear here.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="local-note">This demo stores links in a local SQLite database on your computer.</p>
+    </section>
+  </main>
+  <footer>QuickLink Pro · Built with Flask, SQLite, HTML, CSS & JavaScript</footer>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
