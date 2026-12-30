@@ -1,0 +1,400 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TableFlow | Restaurant</title>
+    <link rel="stylesheet" href="{% static 'operations/style.css' %}">
+</head>
+
+<body>
+
+<header>
+    <strong>TableFlow</strong>
+
+    <nav>
+        <a href="/">Home</a>
+
+        {% if request.user.is_staff %}
+            <a href="/counter/">Live Counter</a>
+            <a href="/table-qr/">Table QR Codes</a>
+            <a href="/admin/">Admin Panel</a>
+        {% endif %}
+    </nav>
+</header>
+ 
+{% if request.user.is_staff %}
+<section class="live-counter" id="live-counter">
+    <h2>Live Counter</h2>
+
+    <div class="menu">
+        {% for order in orders %}
+        <article>
+            <h3>Order #{{ order.id }}</h3>
+
+            <p>Table: {{ order.table.number }}</p>
+            <p>Status: {{ order.status }}</p>
+
+            {% for item in order.items.all %}
+            <p>{{ item.menu_item.name }} × {{ item.quantity }}</p>
+            {% endfor %}
+
+            <p><b>Total: ₹{{ order.total }}</b></p>
+
+            <p>Ready Time: {{ order.estimated_ready_at|date:"h:i A" }}</p>
+        </article>
+
+        {% empty %}
+        <p>No Active Orders</p>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<main>
+<section class="virtual-waiter">
+    <div class="robot-avatar">
+    <img src="{% static 'operations/tableflow-robot.png' %}"
+         alt="TableFlow Robot"
+         class="robot-image">
+</div>
+
+    <h2>TableFlow Robot</h2>
+
+    <p id="waiter-message">
+        Welcome! Aap kis language mein menu sunna chahenge?
+    </p>
+
+    <div id="language-buttons">
+        <button type="button" id="lang-hi">हिंदी</button>
+        <button type="button" id="lang-en">English</button>
+    </div>
+
+    <div id="waiter-controls" hidden>
+        <button type="button" id="next-item">Next item</button>
+        <button type="button" id="add-item">Add to cart</button>
+        <button type="button" id="voice-order">🎤 Voice Order</button>
+    </div>
+</section>
+
+    <section class="hero">
+        <small>RESTAURANT MANAGEMENT</small>
+        <h1>Restaurant dashboard</h1>
+        <p>Browse the menu, place an order and reserve a table.</p>
+    </section>
+
+    <div class="layout">
+
+        <section>
+            <h2>Menu</h2>
+
+            <div class="menu" id="restaurant-menu">
+                {% for m in menu %}
+                <article>
+                    <h3>{{ m.name }}</h3>
+                    <p>{{ m.description }}</p>
+                    <b>₹{{ m.price }}</b>
+
+                    <label>
+                        Quantity
+                        <input type="number" min="0" max="100"
+                               value="0" data-item="{{ m.id }}">
+                    </label>
+                </article>
+                {% empty %}
+                <p>No menu items yet. Add them in the admin panel.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section>
+            <h2>Place order</h2>
+
+            <form id="order">
+                {% csrf_token %}
+                <label>
+                    Table
+                    <select name="table_id" required>
+                        {% for t in tables %}
+                    <option value="{{ t.id }}"
+                        {% if request.GET.table == t.id|stringformat:"s" %}
+                            selected
+                        {% endif %}>
+                        Table {{ t.number }} ({{ t.capacity }} seats)
+                    </option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button>Place order</button>
+            </form>
+
+            <h2>Reserve table</h2>
+
+            <form id="reserve">
+                <label>Guest name<input name="guest" required></label>
+                <label>Guests<input name="guests" type="number" min="1" value="1" required></label>
+                <label>Start<input name="start" type="datetime-local" required></label>
+                <label>End<input name="end" type="datetime-local" required></label>
+                <button type="button" id="check">Check availability</button>
+                <label>Available table<select name="table_id" required></select></label>
+                <button>Reserve</button>
+            </form>
+
+            <p id="result" role="status"></p>
+
+            <h2>Track Order</h2>
+
+            <form action="/track/" method="get"
+                  onsubmit="event.preventDefault(); window.location.href='/track/' + document.getElementById('track-id').value + '/';">
+
+                <label>
+                    Enter Order ID
+                    <input type="number" id="track-id" min="1" required>
+                </label>
+
+                <button type="submit">Track Order</button>
+            </form>
+
+        </section>
+
+    </div>
+</main>
+
+<script src="{% static 'operations/app.js' %}?v=2"></script>
+
+<script>
+const message = document.getElementById("waiter-message");
+const menuItems = document.querySelectorAll("#restaurant-menu article");
+const controls = document.getElementById("waiter-controls");
+
+let language = "en-IN";
+let currentItem = 0;
+
+// Robot speaking function
+function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+
+    window.speechSynthesis.cancel();
+
+    const speech = new SpeechSynthesisUtterance(text);
+    speech.lang = language;
+    speech.rate = 0.9;
+
+    window.speechSynthesis.speak(speech);
+}
+
+// Explain menu item
+function explainItem() {
+    if (menuItems.length === 0) {
+        message.textContent = "No menu items available.";
+        return;
+    }
+
+    const item = menuItems[currentItem];
+    const name = item.querySelector("h3").textContent.trim();
+    const description = item.querySelector("p").textContent.trim();
+    const price = item.querySelector("b").textContent.trim();
+
+    let text;
+
+    if (language === "hi-IN") {
+        text = "Agla item hai " + name +
+               ". " + description +
+               ". Iski keemat " + price + " hai.";
+    } else {
+        text = "Our next item is " + name +
+               ". " + description +
+               ". The price is " + price;
+    }
+
+    message.textContent = text;
+    speak(text);
+}
+
+// Hindi language
+document.getElementById("lang-hi").onclick = function() {
+    language = "hi-IN";
+    currentItem = 0;
+    controls.hidden = false;
+    explainItem();
+};
+
+// English language
+document.getElementById("lang-en").onclick = function() {
+    language = "en-IN";
+    currentItem = 0;
+    controls.hidden = false;
+    explainItem();
+};
+
+// Next item
+document.getElementById("next-item").onclick = function() {
+    if (menuItems.length === 0) return;
+
+    currentItem = (currentItem + 1) % menuItems.length;
+    explainItem();
+};
+
+// Add to cart
+document.getElementById("add-item").onclick = function() {
+    if (menuItems.length === 0) return;
+
+    const item = menuItems[currentItem];
+    const input = item.querySelector("input[data-item]");
+    const name = item.querySelector("h3").textContent.trim();
+
+    if (Number(input.value) >= 100) {
+        message.textContent = "Maximum quantity reached.";
+        return;
+    }
+
+    input.value = Number(input.value) + 1;
+
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+
+    const text = language === "hi-IN"
+        ? name + " cart mein add ho gaya hai."
+        : name + " added to cart.";
+
+    message.textContent = text;
+    speak(text);
+};
+
+// Voice ordering - improved matching
+document.getElementById("voice-order").onclick = function() {
+
+    const Recognition = window.SpeechRecognition ||
+                        window.webkitSpeechRecognition;
+
+    if (!Recognition) {
+        message.textContent = "Voice not supported.";
+        return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = language;
+    recognition.continuous = false;
+
+    function cleanText(text) {
+        return text.toLowerCase()
+            .replace(/[^\p{L}\p{N}\s]/gu, "")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    recognition.onresult = function(event) {
+
+        const spoken = cleanText(
+            event.results[0][0].transcript
+        );
+
+        const words = {
+            one: 1, two: 2, three: 3,
+            four: 4, five: 5, six: 6,
+            seven: 7, eight: 8, nine: 9,
+            ten: 10,
+            ek: 1, do: 2, teen: 3,
+            char: 4, paanch: 5,
+            "एक": 1, "दो": 2, "तीन": 3,
+            "चार": 4, "पांच": 5
+        };
+
+        let quantity = 1;
+        const digit = spoken.match(/\d+/);
+
+        if (digit) {
+            quantity = Number(digit[0]);
+        } else {
+            for (const word of spoken.split(" ")) {
+                if (words[word]) {
+                    quantity = words[word];
+                    break;
+                }
+            }
+        }
+
+        let found = false;
+
+        for (const item of menuItems) {
+
+            const name = cleanText(
+                item.querySelector("h3").textContent
+            );
+
+            if (name && spoken.includes(name)) {
+
+                const input = item.querySelector(
+                    "input[data-item]"
+                );
+
+                input.value = Math.min(100, quantity);
+
+                input.dispatchEvent(
+                    new Event("input", { bubbles: true })
+                );
+
+                input.dispatchEvent(
+                    new Event("change", { bubbles: true })
+                );
+
+                message.textContent =
+                    quantity + " " + name +
+                    " added to cart.";
+
+                speak(message.textContent);
+
+                found = true;
+                break;
+            }
+        }
+
+        if (!found) {
+            message.textContent =
+                "Item not found: " + spoken;
+        }
+    };
+
+    recognition.onerror = function(event) {
+        message.textContent =
+            "Microphone error: " + event.error;
+    };
+
+    message.textContent = "Listening...";
+    recognition.start();
+};
+
+        
+</script>
+{% if request.user.is_staff %}
+<script>
+async function refreshLiveOrders() {
+    try {
+        const response = await fetch(window.location.href, {
+            cache: "no-store"
+        });
+
+        if (!response.ok) return;
+
+        const html = await response.text();
+        const doc = new DOMParser().parseFromString(
+            html, "text/html"
+        );
+
+        const newCounter = doc.getElementById("live-counter");
+        const currentCounter = document.getElementById("live-counter");
+
+        if (newCounter && currentCounter) {
+            currentCounter.innerHTML = newCounter.innerHTML;
+        }
+    } catch (error) {
+        console.error("Live order update failed:", error);
+    }
+}
+
+setInterval(refreshLiveOrders, 5000);
+</script>
+{% endif %}
+</body>
+</html>
